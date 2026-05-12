@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>VitaPredict — Nutritional Disease Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+{% csrf_token %}
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b10;
+  --surface:#0f1318;
+  --s2:#161c24;
+  --s3:#1d2535;
+  --border:#252d3d;
+  --text:#dde3f0;
+  --muted:#5a6480;
+  --accent:#4f8ef7;
+  --a2:#7c5cfc;
+  --green:#2dd4a0;
+  --yellow:#f5c842;
+  --red:#f06060;
+  --serif:'Playfair Display',Georgia,serif;
+  --sans:'Outfit',system-ui,sans-serif;
+}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── NAV ── */
+nav{
+  display:flex;align-items:center;padding:0 2.5rem;height:64px;
+  background:rgba(8,11,16,.85);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;
+}
+.brand{font-family:var(--serif);font-size:1.5rem;letter-spacing:-.02em}
+.brand em{color:var(--accent);font-style:normal}
+.nav-tag{margin-left:auto;font-size:.72rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+
+/* ── HERO ── */
+.hero{text-align:center;padding:5rem 2rem 3rem;position:relative;overflow:hidden}
+.hero::before{
+  content:'';position:absolute;top:-80px;left:50%;transform:translateX(-50%);
+  width:700px;height:400px;
+  background:radial-gradient(ellipse,rgba(79,142,247,.12) 0%,transparent 70%);
+  pointer-events:none;
+}
+.hero h1{font-family:var(--serif);font-size:clamp(2rem,5vw,3.2rem);font-weight:400;letter-spacing:-.03em;line-height:1.15}
+.hero h1 em{color:var(--accent);font-style:italic}
+.hero p{color:var(--muted);margin-top:.9rem;font-size:1rem;max-width:520px;margin-inline:auto;line-height:1.7}
+
+/* ── STEPPER ── */
+.stepper{display:flex;justify-content:center;gap:0;margin:2.5rem auto 0;max-width:560px}
+.step{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:.4rem;
+  position:relative;cursor:pointer;
+}
+.step:not(:last-child)::after{
+  content:'';position:absolute;top:16px;left:50%;width:100%;height:2px;
+  background:var(--border);z-index:0;
+}
+.step.active:not(:last-child)::after,.step.done:not(:last-child)::after{background:var(--accent)}
+.step-dot{
+  width:32px;height:32px;border-radius:50%;border:2px solid var(--border);
+  background:var(--surface);display:flex;align-items:center;justify-content:center;
+  font-size:.75rem;font-weight:600;color:var(--muted);z-index:1;
+  transition:all .3s;
+}
+.step.active .step-dot{border-color:var(--accent);background:var(--accent);color:#fff}
+.step.done .step-dot{border-color:var(--accent);background:var(--accent);color:#fff}
+.step-label{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.step.active .step-label{color:var(--accent)}
+
+/* ── FORM WRAPPER ── */
+.form-outer{max-width:860px;margin:2rem auto 4rem;padding:0 1.5rem}
+.form-panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:20px;
+  overflow:hidden;
+}
+.panel-header{
+  background:var(--s2);border-bottom:1px solid var(--border);
+  padding:1.5rem 2rem;display:flex;align-items:center;gap:.75rem;
+}
+.panel-header .ph-icon{
+  width:38px;height:38px;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),var(--a2));
+  display:flex;align-items:center;justify-content:center;font-size:1rem;
+}
+.panel-header h2{font-family:var(--serif);font-weight:400;font-size:1.25rem}
+.panel-header p{font-size:.8rem;color:var(--muted);margin-top:.15rem}
+.panel-body{padding:2rem}
+
+/* ── SECTIONS (pages) ── */
+.form-section{display:none}
+.form-section.active{display:block}
+
+/* ── FIELD GRID ── */
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem 1.75rem}
+.field-grid.cols-3{grid-template-columns:1fr 1fr 1fr}
+.field-full{grid-column:1/-1}
+
+.field label{display:block;font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.5rem;font-weight:500}
+.field input,.field select{
+  width:100%;background:var(--s2);border:1px solid var(--border);
+  color:var(--text);border-radius:10px;padding:.7rem 1rem;
+  font-family:var(--sans);font-size:.9rem;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+  -webkit-appearance:none;
+}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a6480' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 1rem center;padding-right:2.5rem}
+.field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,142,247,.12)}
+.field input[type=range]{padding:0;height:6px;border-radius:99px;background:var(--s3);accent-color:var(--accent);cursor:pointer}
+.range-row{display:flex;align-items:center;gap:.75rem}
+.range-val{font-family:var(--serif);font-size:1.1rem;color:var(--accent);min-width:40px;text-align:right}
+
+/* ── SYMPTOM TOGGLES ── */
+.symptom-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;margin-top:.5rem}
+.sym-toggle{position:relative}
+.sym-toggle input{position:absolute;opacity:0;pointer-events:none}
+.sym-toggle label{
+  display:flex;flex-direction:column;align-items:center;gap:.4rem;
+  padding:.75rem .5rem;border-radius:10px;border:1px solid var(--border);
+  background:var(--s2);cursor:pointer;transition:all .2s;font-size:.72rem;
+  color:var(--muted);text-align:center;line-height:1.3;
+}
+.sym-toggle label .sym-icon{font-size:1.3rem}
+.sym-toggle input:checked + label{border-color:var(--red);background:rgba(240,96,96,.1);color:var(--red)}
+
+/* ── NAV BUTTONS ── */
+.btn-row{display:flex;justify-content:space-between;align-items:center;margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--border)}
+.btn{
+  padding:.7rem 1.75rem;border-radius:10px;font-family:var(--sans);
+  font-size:.9rem;font-weight:500;cursor:pointer;border:none;
+  transition:all .2s;
+}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--text);color:var(--text)}
+.btn-primary{
+  background:linear-gradient(135deg,var(--accent),var(--a2));
+  color:#fff;padding:.75rem 2rem;
+}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 6px 20px rgba(79,142,247,.3)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* ── RESULT ── */
+#result-section{display:none;max-width:860px;margin:0 auto 4rem;padding:0 1.5rem}
+.result-card{
+  border-radius:20px;overflow:hidden;border:1px solid var(--border);
+}
+.result-hero{
+  padding:3rem 2.5rem;text-align:center;
+  background:var(--s2);
+  position:relative;overflow:hidden;
+}
+.result-hero::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at center,var(--r-color-alpha) 0%,transparent 70%);
+}
+.result-icon{
+  font-size:3.5rem;margin-bottom:1rem;display:block;
+  filter:drop-shadow(0 0 24px var(--r-color));
+  position:relative;
+}
+.result-diag{
+  font-family:var(--serif);font-size:2rem;font-weight:600;
+  color:var(--r-color);position:relative;letter-spacing:-.02em;
+}
+.result-conf{
+  font-size:.85rem;color:var(--muted);margin-top:.4rem;position:relative;
+}
+.result-desc{
+  margin-top:1rem;font-size:.95rem;color:var(--text);
+  max-width:500px;margin-inline:auto;line-height:1.7;position:relative;
+}
+.result-body{padding:2rem 2.5rem;background:var(--surface)}
+.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+
+.prob-card{background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:1.25rem}
+.prob-title{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:1rem}
+.prob-row{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem}
+.prob-label{font-size:.82rem;min-width:140px;color:var(--text)}
+.prob-bar-track{flex:1;height:7px;background:var(--s3);border-radius:99px;overflow:hidden}
+.prob-bar-fill{height:100%;border-radius:99px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.prob-pct{font-size:.78rem;color:var(--muted);min-width:38px;text-align:right}
+
+.tips-card{background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:1.25rem}
+.tips-title{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:1rem}
+.tip-item{
+  display:flex;gap:.6rem;padding:.55rem 0;
+  border-bottom:1px solid var(--border);font-size:.85rem;line-height:1.5;color:var(--text);
+}
+.tip-item:last-child{border-bottom:none}
+.tip-dot{color:var(--accent);margin-top:.15rem;flex-shrink:0}
+
+.result-actions{display:flex;justify-content:center;gap:1rem;margin-top:2rem}
+
+/* ── LOADING ── */
+.loading-overlay{
+  position:fixed;inset:0;background:rgba(8,11,16,.8);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;z-index:999;flex-direction:column;gap:1rem;
+}
+.loading-overlay.show{display:flex}
+.spinner{
+  width:48px;height:48px;border:3px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:.9rem;color:var(--muted)}
+
+/* ── DISCLAIMER ── */
+.disclaimer{
+  max-width:860px;margin:0 auto 2rem;padding:0 1.5rem;
+}
+.disclaimer-box{
+  background:rgba(79,142,247,.06);border:1px solid rgba(79,142,247,.15);
+  border-radius:10px;padding:.85rem 1.25rem;display:flex;gap:.75rem;align-items:flex-start;
+}
+.disclaimer-box span{color:var(--accent);font-size:1rem;flex-shrink:0;margin-top:.05rem}
+.disclaimer-box p{font-size:.78rem;color:var(--muted);line-height:1.6}
+
+@media(max-width:640px){
+  .field-grid{grid-template-columns:1fr}
+  .field-grid.cols-3{grid-template-columns:1fr 1fr}
+  .symptom-grid{grid-template-columns:repeat(2,1fr)}
+  .result-grid{grid-template-columns:1fr}
+  nav{padding:0 1rem}
+  .panel-body{padding:1.25rem}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="brand">Vita<em>Predict</em></span>
+  <span class="nav-tag">ML-Powered · Nutritional Diagnostics</span>
+</nav>
+
+<div class="hero">
+  <h1>Predict Your <em>Nutritional Health</em><br>Risk in Seconds</h1>
+  <p>Enter your dietary, lifestyle, and lab values. Our Random Forest model analyzes 31 features to predict potential deficiency-related diseases.</p>
+</div>
+
+<!-- Stepper -->
+<div class="stepper" id="stepper">
+  <div class="step active" onclick="goStep(0)">
+    <div class="step-dot">1</div>
+    <div class="step-label">Personal</div>
+  </div>
+  <div class="step" onclick="goStep(1)">
+    <div class="step-dot">2</div>
+    <div class="step-label">Lifestyle</div>
+  </div>
+  <div class="step" onclick="goStep(2)">
+    <div class="step-dot">3</div>
+    <div class="step-label">Vitamins</div>
+  </div>
+  <div class="step" onclick="goStep(3)">
+    <div class="step-dot">4</div>
+    <div class="step-label">Lab Values</div>
+  </div>
+  <div class="step" onclick="goStep(4)">
+    <div class="step-dot">5</div>
+    <div class="step-label">Symptoms</div>
+  </div>
+</div>
+
+<!-- Form -->
+<div class="form-outer" id="form-outer">
+<form id="predict-form">
+{% csrf_token %}
+
+<!-- ═══ STEP 0: Personal ═══ -->
+<div class="form-panel">
+<div class="form-section active" id="section-0">
+  <div class="panel-header">
+    <div class="ph-icon">👤</div>
+    <div><h2>Personal Information</h2><p>Basic demographic details</p></div>
+  </div>
+  <div class="panel-body">
+    <div class="field-grid cols-3">
+      <div class="field">
+        <label>Age</label>
+        <div class="range-row">
+          <input type="range" name="age" min="1" max="100" value="40" oninput="document.getElementById('age-val').textContent=this.value">
+          <span class="range-val" id="age-val">40</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Gender</label>
+        <select name="gender">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>BMI</label>
+        <div class="range-row">
+          <input type="range" name="bmi" min="10" max="50" step=".1" value="24" oninput="document.getElementById('bmi-val').textContent=parseFloat(this.value).toFixed(1)">
+          <span class="range-val" id="bmi-val">24.0</span>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row"><span></span><button type="button" class="btn btn-primary" onclick="goStep(1)">Next →</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ STEP 1: Lifestyle ═══ -->
+<div class="form-panel" style="display:none" id="panel-1">
+<div class="form-section" id="section-1">
+  <div class="panel-header">
+    <div class="ph-icon">🌿</div>
+    <div><h2>Lifestyle & Environment</h2><p>Habits and environmental exposure</p></div>
+  </div>
+  <div class="panel-body">
+    <div class="field-grid">
+      <div class="field">
+        <label>Smoking Status</label>
+        <select name="smoking_status">
+          <option value="Never">Never</option>
+          <option value="Former">Former</option>
+          <option value="Current">Current</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Alcohol Consumption</label>
+        <select name="alcohol_consumption">
+          <option value="None">None</option>
+          <option value="Moderate">Moderate</option>
+          <option value="Heavy">Heavy</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Exercise Level</label>
+        <select name="exercise_level">
+          <option value="Sedentary">Sedentary</option>
+          <option value="Light">Light</option>
+          <option value="Moderate">Moderate</option>
+          <option value="Active">Active</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Diet Type</label>
+        <select name="diet_type">
+          <option value="Omnivore">Omnivore</option>
+          <option value="Vegetarian">Vegetarian</option>
+          <option value="Vegan">Vegan</option>
+          <option value="Pescatarian">Pescatarian</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Sun Exposure</label>
+        <select name="sun_exposure">
+          <option value="Low">Low</option>
+          <option value="Moderate">Moderate</option>
+          <option value="High">High</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Income Level</label>
+        <select name="income_level">
+          <option value="Low">Low</option>
+          <option value="Mid">Mid</option>
+          <option value="High">High</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Latitude Region</label>
+        <select name="latitude_region">
+          <option value="Low">Low (Equatorial)</option>
+          <option value="Mid">Mid (Temperate)</option>
+          <option value="High">High (Polar)</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" onclick="goStep(0)">← Back</button>
+      <button type="button" class="btn btn-primary" onclick="goStep(2)">Next →</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ STEP 2: Vitamins ═══ -->
+<div class="form-panel" style="display:none" id="panel-2">
+<div class="form-section" id="section-2">
+  <div class="panel-header">
+    <div class="ph-icon">💊</div>
+    <div><h2>Vitamin & Mineral Intake</h2><p>% of Recommended Daily Allowance (RDA)</p></div>
+  </div>
+  <div class="panel-body">
+    <div class="field-grid cols-3">
+      {% for vit, name, default in vitamins %}
+      <div class="field">
+        <label>{{ name }}</label>
+        <div class="range-row">
+          <input type="range" name="{{ vit }}" min="0" max="250" step="0.1" value="{{ default }}"
+            oninput="document.getElementById('v-{{ vit }}').textContent=parseFloat(this.value).toFixed(0)+'%'">
+          <span class="range-val" id="v-{{ vit }}">{{ default }}%</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" onclick="goStep(1)">← Back</button>
+      <button type="button" class="btn btn-primary" onclick="goStep(3)">Next →</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ STEP 3: Lab Values ═══ -->
+<div class="form-panel" style="display:none" id="panel-3">
+<div class="form-section" id="section-3">
+  <div class="panel-header">
+    <div class="ph-icon">🧪</div>
+    <div><h2>Lab / Blood Test Values</h2><p>Serum and blood panel results</p></div>
+  </div>
+  <div class="panel-body">
+    <div class="field-grid">
+      <div class="field">
+        <label>Hemoglobin (g/dL)</label>
+        <div class="range-row">
+          <input type="range" name="hemoglobin_g_dl" min="5" max="20" step=".1" value="14"
+            oninput="document.getElementById('hb-val').textContent=parseFloat(this.value).toFixed(1)">
+          <span class="range-val" id="hb-val">14.0</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Serum Vitamin D (ng/mL)</label>
+        <div class="range-row">
+          <input type="range" name="serum_vitamin_d_ng_ml" min="1" max="100" step=".1" value="30"
+            oninput="document.getElementById('sd-val').textContent=parseFloat(this.value).toFixed(1)">
+          <span class="range-val" id="sd-val">30.0</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Serum B12 (pg/mL)</label>
+        <div class="range-row">
+          <input type="range" name="serum_vitamin_b12_pg_ml" min="50" max="900" step="1" value="350"
+            oninput="document.getElementById('sb-val').textContent=this.value">
+          <span class="range-val" id="sb-val">350</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Serum Folate (ng/mL)</label>
+        <div class="range-row">
+          <input type="range" name="serum_folate_ng_ml" min="1" max="40" step=".1" value="15"
+            oninput="document.getElementById('sf-val').textContent=parseFloat(this.value).toFixed(1)">
+          <span class="range-val" id="sf-val">15.0</span>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" onclick="goStep(2)">← Back</button>
+      <button type="button" class="btn btn-primary" onclick="goStep(4)">Next →</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ STEP 4: Symptoms ═══ -->
+<div class="form-panel" style="display:none" id="panel-4">
+<div class="form-section" id="section-4">
+  <div class="panel-header">
+    <div class="ph-icon">🩺</div>
+    <div><h2>Symptoms</h2><p>Select all currently experienced symptoms</p></div>
+  </div>
+  <div class="panel-body">
+    <div class="symptom-grid">
+      <div class="sym-toggle"><input type="checkbox" name="has_night_blindness" value="1" id="s1"><label for="s1"><span class="sym-icon">🌙</span>Night Blindness</label></div>
+      <div class="sym-toggle"><input type="checkbox" name="has_fatigue" value="1" id="s2"><label for="s2"><span class="sym-icon">😴</span>Fatigue</label></div>
+      <div class="sym-toggle"><input type="checkbox" name="has_bleeding_gums" value="1" id="s3"><label for="s3"><span class="sym-icon">🦷</span>Bleeding Gums</label></div>
+      <div class="sym-toggle"><input type="checkbox" name="has_bone_pain" value="1" id="s4"><label for="s4"><span class="sym-icon">🦴</span>Bone Pain</label></div>
+      <div class="sym-toggle"><input type="checkbox" name="has_muscle_weakness" value="1" id="s5"><label for="s5"><span class="sym-icon">💪</span>Muscle Weakness</label></div>
+      <div class="sym-toggle"><input type="checkbox" name="has_numbness_tingling" value="1" id="s6"><label for="s6"><span class="sym-icon">⚡</span>Numbness/Tingling</label></div>
+      <div class="sym-toggle"><input type="checkbox" name="has_memory_problems" value="1" id="s7"><label for="s7"><span class="sym-icon">🧠</span>Memory Problems</label></div>
+      <div class="sym-toggle"><input type="checkbox" name="has_pale_skin" value="1" id="s8"><label for="s8"><span class="sym-icon">👤</span>Pale Skin</label></div>
+    </div>
+
+    <!-- hidden fields for symptom count + list -->
+    <input type="hidden" name="symptoms_count" id="symptoms_count" value="0">
+    <input type="hidden" name="symptoms_list" id="symptoms_list" value="None">
+    <input type="hidden" name="has_multiple_deficiencies" id="has_multiple_deficiencies" value="0">
+
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" onclick="goStep(3)">← Back</button>
+      <button type="button" class="btn btn-primary" id="predict-btn" onclick="submitForm()">
+        🔬 Predict Disease
+      </button>
+    </div>
+  </div>
+</div>
+</div>
+
+</form>
+</div>
+
+<!-- Disclaimer -->
+<div class="disclaimer">
+  <div class="disclaimer-box">
+    <span>ℹ</span>
+    <p>This tool is for educational purposes only and does not constitute medical advice. Predictions are based on a machine learning model trained on a small dataset. Always consult a qualified healthcare professional for diagnosis and treatment.</p>
+  </div>
+</div>
+
+<!-- Result -->
+<div id="result-section">
+  <div class="result-card" id="result-card">
+    <div class="result-hero" id="result-hero">
+      <span class="result-icon" id="result-icon"></span>
+      <div class="result-diag" id="result-diag"></div>
+      <div class="result-conf" id="result-conf"></div>
+      <div class="result-desc" id="result-desc"></div>
+    </div>
+    <div class="result-body">
+      <div class="result-grid">
+        <div class="prob-card">
+          <div class="prob-title">Probability Breakdown</div>
+          <div id="prob-bars"></div>
+        </div>
+        <div class="tips-card">
+          <div class="tips-title">Recommendations</div>
+          <div id="tips-list"></div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-ghost" onclick="resetForm()">← Try Another</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text">Running ML inference…</div>
+</div>
+
+<script>
+const PROB_COLORS = {
+  'Healthy': '#2dd4a0',
+  'Anemia': '#f06060',
+  'Rickets_Osteomalacia': '#f5c842',
+};
+
+let currentStep = 0;
+
+function goStep(n) {
+  // hide all panels
+  for (let i = 0; i < 5; i++) {
+    const panel = document.getElementById('panel-' + i) || document.querySelector('.form-panel');
+    if (i === 0) {
+      document.querySelector('.form-section').classList.toggle('active', n === 0);
+    }
+  }
+
+  // show correct panel
+  document.querySelectorAll('.form-panel').forEach((p, i) => {
+    p.style.display = i === n ? 'block' : 'none';
+    const sec = p.querySelector('.form-section');
+    if (sec) sec.classList.toggle('active', i === n);
+  });
+
+  // update stepper
+  document.querySelectorAll('.step').forEach((s, i) => {
+    s.classList.remove('active', 'done');
+    if (i < n) s.classList.add('done');
+    if (i === n) s.classList.add('active');
+    s.querySelector('.step-dot').textContent = i < n ? '✓' : (i + 1);
+  });
+
+  currentStep = n;
+  document.getElementById('form-outer').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+// init: show only first panel
+document.querySelectorAll('.form-panel').forEach((p, i) => {
+  if (i > 0) p.style.display = 'none';
+});
+
+function submitForm() {
+  // Count symptoms
+  const symNames = ['has_night_blindness','has_fatigue','has_bleeding_gums','has_bone_pain',
+                    'has_muscle_weakness','has_numbness_tingling','has_memory_problems','has_pale_skin'];
+  const symLabels = ['night_blindness','fatigue','bleeding_gums','bone_pain',
+                     'muscle_weakness','numbness_tingling','memory_problems','pale_skin'];
+  let count = 0, list = [];
+  symNames.forEach((n, i) => {
+    if (document.querySelector(`[name="${n}"]`).checked) { count++; list.push(symLabels[i]); }
+    // set value to 1 or 0
+    document.querySelector(`[name="${n}"]`).value = document.querySelector(`[name="${n}"]`).checked ? 1 : 0;
+  });
+  document.getElementById('symptoms_count').value = count;
+  document.getElementById('symptoms_list').value = count ? list.join(';') : 'None';
+  document.getElementById('has_multiple_deficiencies').value = count >= 2 ? 1 : 0;
+
+  document.getElementById('loading').classList.add('show');
+
+  const form = document.getElementById('predict-form');
+  const data = new FormData(form);
+
+  // checkboxes not checked won't be in FormData — add them as 0
+  symNames.forEach(n => { if (!data.has(n)) data.set(n, '0'); });
+
+  fetch('/api/predict/', {method: 'POST', body: data})
+    .then(r => r.json())
+    .then(res => {
+      document.getElementById('loading').classList.remove('show');
+      if (res.status === 'ok') showResult(res);
+      else alert('Error: ' + res.message);
+    })
+    .catch(e => {
+      document.getElementById('loading').classList.remove('show');
+      alert('Request failed: ' + e);
+    });
+}
+
+function showResult(res) {
+  document.getElementById('form-outer').style.display = 'none';
+  document.querySelector('.stepper').style.display = 'none';
+
+  const color = res.color;
+  const rs = document.getElementById('result-section');
+  rs.style.display = 'block';
+  rs.style.setProperty('--r-color', color);
+  rs.style.setProperty('--r-color-alpha', color + '22');
+
+  document.getElementById('result-hero').style.setProperty('--r-color', color);
+  document.getElementById('result-icon').textContent = res.icon;
+  document.getElementById('result-diag').textContent = res.diagnosis.replace('_', ' / ');
+  document.getElementById('result-conf').textContent = `Confidence: ${res.confidence}%`;
+  document.getElementById('result-desc').textContent = res.desc;
+  document.getElementById('result-diag').style.color = color;
+  document.getElementById('result-hero').querySelector('::before');
+  document.querySelector('.result-hero').style.background = `radial-gradient(ellipse at center, ${color}18 0%, var(--s2) 70%)`;
+
+  // Prob bars
+  const probDiv = document.getElementById('prob-bars');
+  probDiv.innerHTML = '';
+  for (const [cls, pct] of Object.entries(res.probabilities)) {
+    const c = PROB_COLORS[cls] || '#4f8ef7';
+    probDiv.innerHTML += `
+      <div class="prob-row">
+        <span class="prob-label">${cls.replace('_',' / ')}</span>
+        <div class="prob-bar-track">
+          <div class="prob-bar-fill" style="width:${pct}%;background:${c}"></div>
+        </div>
+        <span class="prob-pct">${pct}%</span>
+      </div>`;
+  }
+
+  // Tips
+  const tipsDiv = document.getElementById('tips-list');
+  tipsDiv.innerHTML = res.tips.map(t =>
+    `<div class="tip-item"><span class="tip-dot">›</span>${t}</div>`
+  ).join('');
+
+  rs.scrollIntoView({behavior:'smooth'});
+}
+
+function resetForm() {
+  document.getElementById('result-section').style.display = 'none';
+  document.getElementById('form-outer').style.display = 'block';
+  document.querySelector('.stepper').style.display = 'flex';
+  goStep(0);
+}
+</script>
+</body>
+</html>
